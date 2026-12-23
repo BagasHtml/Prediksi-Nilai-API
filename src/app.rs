@@ -42,7 +42,7 @@ pub fn create_router(config: &Config) -> Router {
 
     Router::new()
         .merge(SwaggerUi::new("/docs").url("/api-docs/openapi.json", ApiDoc::openapi()))
-        .nest("/api/v1", api_v1)
+        .nest("/api/ptn", api_v1)
         .layer(TraceLayer::new_for_http())
         .layer(GovernorLayer::new(governor_conf))
 }

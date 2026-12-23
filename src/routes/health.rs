@@ -59,4 +59,3 @@ mod tests {
         assert_eq!(json["service"], "ptn_rest_api");
     }
 }
-
