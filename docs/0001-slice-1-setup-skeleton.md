@@ -22,9 +22,10 @@ Keputusan awal (hasil diskusi):
   - `src/models/` (DTO/entity)
   - `src/db/` (akses data/seed)
 - Endpoint awal:
-  - `GET /api/v1/health`
+  - `GET /ptn/health`
   - Swagger UI: `/docs`
 - Konsep rate limiting per IP (konfigurasi via env).
+- CORS permissive (agar API bisa diakses dari frontend/browser).
 - Error handling JSON konsisten (`code`, `message`).
 - `.env.example`, `.gitignore` diperbarui.
 - Dokumen proyek: `README.md`, `CONTRIBUTING.md`, `LICENSE`.
@@ -47,7 +48,7 @@ cargo run
 ```
 
 Lalu buka:
-- `http://localhost:8080/api/v1/health`
+- `http://localhost:8080/ptn/health`
 - `http://localhost:8080/docs`
 
 ## Catatan keamanan / kualitas

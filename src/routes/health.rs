@@ -16,7 +16,7 @@ pub struct HealthResponse {
 /// Health check service
 #[utoipa::path(
     get,
-    path = "/api/v1/health",
+    path = "/ptn/health",
     tag = "Health",
     responses(
         (status = 200, description = "Service berhasil tersambung!", body = HealthResponse)

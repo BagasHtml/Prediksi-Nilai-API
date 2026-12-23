@@ -6,6 +6,8 @@ mod models;
 mod routes;
 mod services;
 
+use std::net::SocketAddr;
+
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::config::Config;
@@ -30,8 +32,13 @@ async fn main() {
         .await
         .expect("gagal bind address");
 
-    tracing::info!("server berjalan di http://{}", addr);
-    tracing::info!("swagger docs di http://{}/docs", addr);
+    tracing::info!("server berjalan di http://localhost:{}", addr);
+    tracing::info!("swagger docs di http://localhost:{}/docs", addr);
 
-    axum::serve(listener, app).await.expect("server error");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .expect("server error");
 }

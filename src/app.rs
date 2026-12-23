@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use tower_governor::{GovernorLayer, governor::GovernorConfigBuilder};
-use tower_http::trace::TraceLayer;
+use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
@@ -38,11 +38,12 @@ pub fn create_router(config: &Config) -> Router {
             .expect("konfigurasi rate limit harus valid"),
     );
 
-    let api_v1 = Router::new().merge(routes::health::router());
+    let api = Router::new().merge(routes::health::router());
 
     Router::new()
         .merge(SwaggerUi::new("/docs").url("/api-docs/openapi.json", ApiDoc::openapi()))
-        .nest("/api/ptn", api_v1)
-        .layer(TraceLayer::new_for_http())
+        .nest("/ptn", api)
         .layer(GovernorLayer::new(governor_conf))
+        .layer(TraceLayer::new_for_http())
+        .layer(CorsLayer::permissive())
 }

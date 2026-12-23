@@ -52,7 +52,7 @@ Project ini masih tahap awal (slice 1: skeleton API). Endpoint prediksi dan data
 
 3. Cek health:
 
-   - `GET http://localhost:8080/api/v1/health`
+   - `GET http://localhost:8080/ptn/health`
    - Swagger UI: `http://localhost:8080/docs`
 
 ## Konfigurasi (.env)
