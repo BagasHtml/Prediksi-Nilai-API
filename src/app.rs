@@ -6,20 +6,31 @@ use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
-use crate::{config::Config, routes};
+use crate::{config::Config, db::DbPool, routes};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: DbPool,
+}
 
 #[derive(OpenApi)]
 #[openapi(
     paths(
         routes::health::health,
+        routes::ptn::list_ptn,
+        routes::ptn::list_prodi_by_ptn,
     ),
     components(schemas(
         routes::health::HealthResponse,
+        crate::models::ptn::Ptn,
+        crate::models::prodi::Prodi,
+        crate::models::prodi::ProdiDenganRujukan,
         crate::error::ErrorBody,
         crate::error::ErrorDetail,
     )),
     tags(
-        (name = "Health", description = "Health check")
+        (name = "Health", description = "Health check"),
+        (name = "PTN", description = "Data PTN dan prodi")
     ),
     info(
         title = "PTN REST API",
@@ -29,7 +40,7 @@ use crate::{config::Config, routes};
 )]
 pub struct ApiDoc;
 
-pub fn create_router(config: &Config) -> Router {
+pub fn create_router(config: &Config, db: DbPool) -> Router {
     let governor_conf = Arc::new(
         GovernorConfigBuilder::default()
             .per_second(config.rate_limit_per_second)
@@ -38,7 +49,11 @@ pub fn create_router(config: &Config) -> Router {
             .expect("konfigurasi rate limit harus valid"),
     );
 
-    let api = Router::new().merge(routes::health::router());
+    let state = AppState { db };
+
+    let api = Router::new()
+        .merge(routes::health::router())
+        .merge(routes::ptn::router());
 
     Router::new()
         .merge(SwaggerUi::new("/docs").url("/api-docs/openapi.json", ApiDoc::openapi()))
@@ -46,4 +61,5 @@ pub fn create_router(config: &Config) -> Router {
         .layer(GovernorLayer::new(governor_conf))
         .layer(TraceLayer::new_for_http())
         .layer(CorsLayer::permissive())
+        .with_state(state)
 }

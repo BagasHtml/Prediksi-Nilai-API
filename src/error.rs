@@ -7,7 +7,6 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 #[derive(Debug, thiserror::Error)]
-#[allow(dead_code)] // Akan dipakai pada slice berikutnya.
 pub enum AppError {
     #[error("resource not found: {0}")]
     NotFound(String),
@@ -22,8 +21,25 @@ pub enum AppError {
     Internal(String),
 }
 
-#[allow(dead_code)]
+impl From<sqlx::Error> for AppError {
+    fn from(value: sqlx::Error) -> Self {
+        match &value {
+            sqlx::Error::Database(db_err) if db_err.is_unique_violation() => {
+                AppError::Conflict("data duplikat!".to_string())
+            }
+            _ => AppError::Internal(value.to_string()),
+        }
+    }
+}
+
+impl From<std::io::Error> for AppError {
+    fn from(value: std::io::Error) -> Self {
+        AppError::Internal(value.to_string())
+    }
+}
+
 impl AppError {
+    #[allow(dead_code)]
     pub fn internal(msg: impl Into<String>) -> Self {
         Self::Internal(msg.into())
     }

@@ -4,8 +4,6 @@ use std::env;
 pub struct Config {
     pub host: String,
     pub port: u16,
-    // Akan dipakai pada slice 2 (koneksi DB).
-    #[allow(dead_code)]
     pub database_url: String,
     pub rate_limit_per_second: u64,
     pub rate_limit_burst: u32,

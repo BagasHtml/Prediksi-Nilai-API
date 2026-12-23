@@ -1,1 +1,3 @@
-// Modul model (DTO/entity) akan ditambahkan per slice.
+pub mod prodi;
+pub mod ptn;
+pub mod seed;

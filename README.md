@@ -20,7 +20,15 @@ REST API open source untuk membantu **estimasi peluang masuk Perguruan Tinggi Ne
 
 ## Status
 
-Project ini masih tahap awal (slice 1: skeleton API). Endpoint prediksi dan data rujukan akan ditambahkan bertahap.
+Project sedang dikembangkan bertahap.
+
+Tersedia saat ini:
+- `GET /ptn/health`
+- `GET /ptn` (daftar PTN)
+- `GET /ptn/{id}/prodi` (daftar prodi + rujukan terbaru)
+
+Belum tersedia:
+- Endpoint prediksi (`/ptn/predict`) — slice berikutnya.
 
 ## Teknologi
 

@@ -2,7 +2,10 @@ use axum::{Json, Router, routing::get};
 use serde::Serialize;
 use utoipa::ToSchema;
 
-pub fn router() -> Router {
+pub fn router<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
     Router::new().route("/health", get(health))
 }
 
@@ -38,7 +41,7 @@ mod tests {
 
     #[tokio::test]
     async fn health_returns_ok() {
-        let app = router();
+        let app = router::<()>();
         let response = app
             .oneshot(
                 Request::builder()

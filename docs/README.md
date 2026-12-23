@@ -18,3 +18,4 @@ Folder ini berisi dokumentasi untuk setiap perubahan signifikan pada proyek.
 - [0001 - Slice 1: Setup & Skeleton API](./0001-slice-1-setup-skeleton.md)
 - [0002 - Perubahan Prefix Routing ke /ptn](./0002-routing-prefix-ptn.md)
 - [0003 - Fix Rate Limit ConnectInfo](./0003-fix-rate-limit-connect-info.md)
+- [0004 - Slice 2: Data DB + Seed + Endpoint PTN](./0004-slice-2-data-db-seed.md)
