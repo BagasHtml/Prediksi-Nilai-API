@@ -13,10 +13,12 @@ REST API open source untuk membantu **estimasi peluang masuk Perguruan Tinggi Ne
 ## Prinsip perhitungan
 
 - **Bukan ML**: perhitungan bersifat deterministik dan dapat diaudit.
-- **Komponen utama**: nilai rapor (`nilai_rapor`).
-- **TKA (opsional)**: dipakai sebagai indikator konsistensi/pembanding (validator), bukan klaim bobot resmi otomatis.
-- **Nilai rujukan**: skor acuan historis per prodi (bukan batas resmi). Jika ada beberapa tahun, sistem memakai **tahun terbaru**.
-- Respons menyertakan `tahun` dan `sumber` rujukan serta catatan metode.
+- **Jalur**: SNBP dan SNBT (Mandiri tidak termasuk).
+- **Metrik per jalur**:
+  - SNBP: `rata_rata_rapor` (0-100)
+  - SNBT: `skor_total` dan subtes (`pu`, `ppu`, `pbm`, `pk`, `literasi_bahasa_inggris`, `penalaran_matematika`, serta `literasi_bahasa_indonesia` s.d. 2026 atau `literasi_ilmu_pengetahuan` mulai 2027)
+- **Nilai rujukan**: skor acuan historis per prodi-jalur (bukan batas resmi/passing grade). Jika ada beberapa tahun, sistem memakai **tahun terbaru** per jalur.
+- Respons menyertakan `tahun`, `sumber`, dan `catatan` rujukan.
 
 ## Status
 
@@ -25,7 +27,7 @@ Project sedang dikembangkan bertahap.
 Tersedia saat ini:
 - `GET /ptn/health`
 - `GET /ptn` (daftar PTN)
-- `GET /ptn/{id}/prodi` (daftar prodi + rujukan terbaru)
+- `GET /ptn/{id}/prodi` (daftar prodi + rujukan terbaru per jalur, opsional `?jalur=snbp|snbt`)
 
 Belum tersedia:
 - Endpoint prediksi (`/ptn/predict`) — slice berikutnya.

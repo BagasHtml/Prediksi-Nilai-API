@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -27,7 +29,11 @@ pub struct ProdiSeed {
 #[derive(Debug, Clone, Deserialize)]
 pub struct RujukanSeed {
     pub prodi_id: i64,
+    pub jalur: String,
     pub tahun: i64,
-    pub nilai_rujukan: f64,
     pub sumber: String,
+    #[serde(default)]
+    pub catatan: Option<String>,
+    #[serde(default)]
+    pub metrik: BTreeMap<String, f64>,
 }

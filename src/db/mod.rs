@@ -2,7 +2,11 @@ use std::{collections::HashSet, fs, path::Path};
 
 use sqlx::{SqlitePool, sqlite::SqlitePoolOptions};
 
-use crate::{error::AppError, models::seed::SeedData};
+use crate::{
+    error::AppError,
+    models::seed::SeedData,
+    services::metrik::{JALUR_VALID, rentang_metrik},
+};
 
 pub type DbPool = SqlitePool;
 
@@ -46,16 +50,46 @@ pub async fn run_migrations(pool: &DbPool) -> Result<(), AppError> {
     .execute(pool)
     .await?;
 
+    // Skema lama satu nilai per prodi/tahun; rujukan selalu dimuat ulang dari seed.json.
+    let skema_lama: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM pragma_table_info('rujukan') WHERE name = 'nilai_rujukan'",
+    )
+    .fetch_one(pool)
+    .await?;
+    if skema_lama > 0 {
+        sqlx::query("DROP TABLE IF EXISTS rujukan_metrik")
+            .execute(pool)
+            .await?;
+        sqlx::query("DROP TABLE IF EXISTS rujukan")
+            .execute(pool)
+            .await?;
+    }
+
     sqlx::query(
         r#"
         CREATE TABLE IF NOT EXISTS rujukan (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             prodi_id INTEGER NOT NULL,
+            jalur TEXT NOT NULL CHECK (jalur IN ('snbp', 'snbt')),
             tahun INTEGER NOT NULL,
-            nilai_rujukan REAL NOT NULL,
             sumber TEXT NOT NULL,
+            catatan TEXT,
             FOREIGN KEY (prodi_id) REFERENCES prodi(id) ON DELETE CASCADE,
-            UNIQUE (prodi_id, tahun)
+            UNIQUE (prodi_id, jalur, tahun)
+        );
+        "#,
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        r#"
+        CREATE TABLE IF NOT EXISTS rujukan_metrik (
+            rujukan_id INTEGER NOT NULL,
+            metrik TEXT NOT NULL,
+            nilai REAL NOT NULL,
+            PRIMARY KEY (rujukan_id, metrik),
+            FOREIGN KEY (rujukan_id) REFERENCES rujukan(id) ON DELETE CASCADE
         );
         "#,
     )
@@ -114,21 +148,41 @@ pub async fn load_seed(pool: &DbPool, seed_path: &str) -> Result<(), AppError> {
     }
 
     for r in &seed.rujukan {
-        sqlx::query(
+        let catatan = r
+            .catatan
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+        let rujukan_id: i64 = sqlx::query_scalar(
             r#"
-            INSERT INTO rujukan (prodi_id, tahun, nilai_rujukan, sumber)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT(prodi_id, tahun) DO UPDATE SET
-                nilai_rujukan = excluded.nilai_rujukan,
-                sumber = excluded.sumber
+            INSERT INTO rujukan (prodi_id, jalur, tahun, sumber, catatan)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(prodi_id, jalur, tahun) DO UPDATE SET
+                sumber = excluded.sumber,
+                catatan = excluded.catatan
+            RETURNING id
             "#,
         )
         .bind(r.prodi_id)
+        .bind(&r.jalur)
         .bind(r.tahun)
-        .bind(r.nilai_rujukan)
         .bind(r.sumber.trim())
-        .execute(&mut *tx)
+        .bind(catatan)
+        .fetch_one(&mut *tx)
         .await?;
+
+        sqlx::query("DELETE FROM rujukan_metrik WHERE rujukan_id = ?")
+            .bind(rujukan_id)
+            .execute(&mut *tx)
+            .await?;
+        for (metrik, nilai) in &r.metrik {
+            sqlx::query("INSERT INTO rujukan_metrik (rujukan_id, metrik, nilai) VALUES (?, ?, ?)")
+                .bind(rujukan_id)
+                .bind(metrik)
+                .bind(nilai)
+                .execute(&mut *tx)
+                .await?;
+        }
     }
 
     tx.commit().await?;
@@ -207,10 +261,10 @@ fn validate_seed(seed: &SeedData) -> Result<(), AppError> {
                 r.prodi_id
             )));
         }
-        if !(0.0..=100.0).contains(&r.nilai_rujukan) {
+        if !JALUR_VALID.contains(&r.jalur.as_str()) {
             return Err(AppError::BadRequest(format!(
-                "seed tidak valid: nilai_rujukan prodi_id {} harus 0-100",
-                r.prodi_id
+                "seed tidak valid: jalur '{}' untuk prodi_id {} tidak dikenal",
+                r.jalur, r.prodi_id
             )));
         }
         if r.tahun < 2000 {
@@ -225,11 +279,31 @@ fn validate_seed(seed: &SeedData) -> Result<(), AppError> {
                 r.prodi_id
             )));
         }
-        let key = (r.prodi_id, r.tahun);
+        if r.metrik.is_empty() {
+            return Err(AppError::BadRequest(format!(
+                "seed tidak valid: metrik rujukan prodi_id {} jalur {} tahun {} kosong",
+                r.prodi_id, r.jalur, r.tahun
+            )));
+        }
+        for (metrik, nilai) in &r.metrik {
+            let Some((min, max)) = rentang_metrik(&r.jalur, r.tahun, metrik) else {
+                return Err(AppError::BadRequest(format!(
+                    "seed tidak valid: metrik '{}' tidak dikenal untuk jalur {} tahun {} (prodi_id {})",
+                    metrik, r.jalur, r.tahun, r.prodi_id
+                )));
+            };
+            if !nilai.is_finite() || *nilai < min || *nilai > max {
+                return Err(AppError::BadRequest(format!(
+                    "seed tidak valid: metrik '{}' prodi_id {} harus {}-{}",
+                    metrik, r.prodi_id, min, max
+                )));
+            }
+        }
+        let key = (r.prodi_id, r.jalur.clone(), r.tahun);
         if !rujukan_keys.insert(key) {
             return Err(AppError::Conflict(format!(
-                "seed duplikat: rujukan prodi_id {} tahun {} muncul lebih dari sekali",
-                r.prodi_id, r.tahun
+                "seed duplikat: rujukan prodi_id {} jalur {} tahun {} muncul lebih dari sekali",
+                r.prodi_id, r.jalur, r.tahun
             )));
         }
     }
@@ -279,9 +353,8 @@ mod tests {
         assert!(err.to_string().contains("duplikat"));
     }
 
-    #[tokio::test]
-    async fn duplicate_rujukan_per_prodi_tahun_rejected() {
-        let seed = SeedData {
+    fn seed_dengan_rujukan(rujukan: Vec<crate::models::seed::RujukanSeed>) -> SeedData {
+        SeedData {
             ptn: vec![crate::models::seed::PtnSeed {
                 id: 1,
                 nama: "PTN A".into(),
@@ -292,23 +365,79 @@ mod tests {
                 nama: "Informatika".into(),
                 jenjang: "S1".into(),
             }],
-            rujukan: vec![
-                crate::models::seed::RujukanSeed {
-                    prodi_id: 10,
-                    tahun: 2025,
-                    nilai_rujukan: 80.0,
-                    sumber: "s1".into(),
-                },
-                crate::models::seed::RujukanSeed {
-                    prodi_id: 10,
-                    tahun: 2025,
-                    nilai_rujukan: 82.0,
-                    sumber: "s2".into(),
-                },
-            ],
-        };
+            rujukan,
+        }
+    }
+
+    fn rujukan(
+        jalur: &str,
+        tahun: i64,
+        metrik: &[(&str, f64)],
+    ) -> crate::models::seed::RujukanSeed {
+        crate::models::seed::RujukanSeed {
+            prodi_id: 10,
+            jalur: jalur.into(),
+            tahun,
+            sumber: "s1".into(),
+            catatan: None,
+            metrik: metrik.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+        }
+    }
+
+    #[tokio::test]
+    async fn duplicate_rujukan_per_prodi_jalur_tahun_rejected() {
+        let seed = seed_dengan_rujukan(vec![
+            rujukan("snbp", 2025, &[("rata_rata_rapor", 80.0)]),
+            rujukan("snbp", 2025, &[("rata_rata_rapor", 82.0)]),
+        ]);
         let err = validate_seed(&seed).unwrap_err();
         assert!(err.to_string().contains("duplikat"));
+    }
+
+    #[tokio::test]
+    async fn jalur_sama_beda_tahun_atau_jalur_boleh() {
+        let seed = seed_dengan_rujukan(vec![
+            rujukan("snbp", 2025, &[("rata_rata_rapor", 80.0)]),
+            rujukan("snbp", 2026, &[("rata_rata_rapor", 82.0)]),
+            rujukan("snbt", 2026, &[("skor_total", 700.0)]),
+        ]);
+        validate_seed(&seed).unwrap();
+    }
+
+    #[tokio::test]
+    async fn metrik_harus_sesuai_jalur_dan_tahun() {
+        let salah_tahun = seed_dengan_rujukan(vec![rujukan(
+            "snbt",
+            2027,
+            &[("literasi_bahasa_indonesia", 600.0)],
+        )]);
+        assert!(validate_seed(&salah_tahun).is_err());
+
+        let baru = seed_dengan_rujukan(vec![rujukan(
+            "snbt",
+            2027,
+            &[("literasi_ilmu_pengetahuan", 600.0)],
+        )]);
+        validate_seed(&baru).unwrap();
+
+        let salah_jalur =
+            seed_dengan_rujukan(vec![rujukan("snbp", 2026, &[("skor_total", 700.0)])]);
+        assert!(validate_seed(&salah_jalur).is_err());
+
+        let jalur_asing =
+            seed_dengan_rujukan(vec![rujukan("mandiri", 2026, &[("skor_total", 70.0)])]);
+        assert!(validate_seed(&jalur_asing).is_err());
+    }
+
+    #[tokio::test]
+    async fn nilai_metrik_di_luar_rentang_ditolak() {
+        let rapor_lebih =
+            seed_dengan_rujukan(vec![rujukan("snbp", 2026, &[("rata_rata_rapor", 101.0)])]);
+        assert!(validate_seed(&rapor_lebih).is_err());
+
+        let utbk_negatif =
+            seed_dengan_rujukan(vec![rujukan("snbt", 2026, &[("skor_total", -1.0)])]);
+        assert!(validate_seed(&utbk_negatif).is_err());
     }
 
     #[tokio::test]

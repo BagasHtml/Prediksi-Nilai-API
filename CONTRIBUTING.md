@@ -50,18 +50,38 @@ Data rujukan disimpan di `data/seed.json`.
 
 Aturan penting:
 - Sertakan `sumber` dan `tahun` yang jelas.
-- Jangan memasukkan data duplikat untuk entitas/rujukan yang sama.
-- Gunakan istilah netral (`nilai_rujukan` / skor rujukan historis), **bukan** klaim batas resmi/jaminan lolos.
+- `jalur` hanya `snbp` atau `snbt`.
+- Metrik harus sesuai jalur dan tahun:
+  - SNBP: `rata_rata_rapor` (0-100)
+  - SNBT s.d. 2026: `skor_total`, `pu`, `ppu`, `pbm`, `pk`, `literasi_bahasa_indonesia`, `literasi_bahasa_inggris`, `penalaran_matematika`
+  - SNBT mulai 2027: `literasi_ilmu_pengetahuan` menggantikan `literasi_bahasa_indonesia`
+- Jangan memasukkan data duplikat untuk kombinasi `prodi_id`, `jalur`, `tahun` yang sama.
+- Gunakan istilah netral (skor rujukan historis), **bukan** klaim batas resmi/jaminan lolos.
 - Pastikan format JSON valid.
 
-Contoh struktur (akan distabilkan di slice data):
+Contoh struktur:
 
 ```json
 {
   "ptn": [{ "id": 1, "nama": "Contoh PTN" }],
   "prodi": [{ "id": 10, "ptn_id": 1, "nama": "Contoh Prodi", "jenjang": "S1" }],
   "rujukan": [
-    { "prodi_id": 10, "tahun": 2025, "nilai_rujukan": 85.0, "sumber": "tautan/sumber" }
+    {
+      "prodi_id": 10,
+      "jalur": "snbp",
+      "tahun": 2026,
+      "sumber": "tautan/sumber",
+      "catatan": "rujukan historis, bukan ambang resmi",
+      "metrik": { "rata_rata_rapor": 85.0 }
+    },
+    {
+      "prodi_id": 10,
+      "jalur": "snbt",
+      "tahun": 2026,
+      "sumber": "tautan/sumber",
+      "catatan": "rujukan historis, bukan ambang resmi",
+      "metrik": { "skor_total": 700.0, "pu": 650.0 }
+    }
   ]
 }
 ```

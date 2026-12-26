@@ -24,6 +24,7 @@ pub struct AppState {
         routes::health::HealthResponse,
         crate::models::ptn::Ptn,
         crate::models::prodi::Prodi,
+        crate::models::prodi::Rujukan,
         crate::models::prodi::ProdiDenganRujukan,
         crate::error::ErrorBody,
         crate::error::ErrorDetail,

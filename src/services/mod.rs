@@ -1,1 +1,1 @@
-// Modul service (logika bisnis) akan ditambahkan per slice.
+pub mod metrik;
